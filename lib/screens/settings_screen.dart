@@ -173,6 +173,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
                 const Divider(height: 20),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: settings.showEpoch,
+                  activeColor: OrluxColors.aurora,
+                  title: const Text('Show epoch'),
+                  subtitle: const Text(
+                    'Unix seconds under the main clock.',
+                  ),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _persist(settings.copyWith(showEpoch: v));
+                  },
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: settings.showFixedDate,
+                  activeColor: OrluxColors.aurora,
+                  title: const Text('Show 13-month date'),
+                  subtitle: const Text(
+                    'International Fixed Calendar date under the main clock.',
+                  ),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _persist(settings.copyWith(showFixedDate: v));
+                  },
+                ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   value: settings.showUtc,
@@ -240,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Text('Home screen widgets'),
                 const SizedBox(height: 4),
                 Text(
-                  'Long-press the home screen, choose Widgets, then Orlux 2×2 or Orlux 4×4. Both stay centered and show UTC plus the next timer or alarm.',
+                  'Long-press the home screen, choose Widgets, then an Orlux entry. Digital widgets are Orlux 2×2 and Orlux 4×4. Watch-face widgets come in 2×2 and 3×3 for Hybrid, Analog, Dual, Fibonacci, Tartarian, Sundial, Day & night, and 13-month. Face widgets follow your Orlux timezone.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.45),
                     fontSize: 12,

@@ -19,6 +19,12 @@ class NativeAlerts {
     } catch (_) {}
   }
 
+  static Future<void> clearPending() async {
+    try {
+      await channel.invokeMethod<void>('clearPending');
+    } catch (_) {}
+  }
+
   static Future<void> cancelIds(List<int> ids) async {
     if (ids.isEmpty) return;
     try {

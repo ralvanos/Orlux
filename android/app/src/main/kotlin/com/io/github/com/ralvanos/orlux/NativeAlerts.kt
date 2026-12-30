@@ -72,6 +72,13 @@ object NativeAlerts {
 
     fun stop(context: Context) {
         AlertService.stop(context)
+        clearPending(context)
+    }
+
+    fun clearPending(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(KEY_PENDING)
+            .apply()
     }
 
     fun cancelIds(context: Context, ids: List<Int>) {

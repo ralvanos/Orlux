@@ -88,6 +88,258 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/orlux_widget_4x4_info" />
         </receiver>
+        <receiver
+            android:name=".WidgetTickReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.io.github.com.ralvanos.orlux.WIDGET_TICK" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".HybridFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_hybrid_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_hybrid_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".AnalogFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_analog_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_analog_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".DualFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_dual_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_dual_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".FibonacciFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_fibonacci_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_fibonacci_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".TartarianFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_tartarian_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_tartarian_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".SundialFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_sundial_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_sundial_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".DayNightFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_daynight_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_daynight_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".FixedFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_fixed_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_fixed_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".VeniceFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_venice_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_venice_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".BinaryCatFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_binarycat_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_binarycat_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MuertosFaceWidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_muertos_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_muertos_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".HybridFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_hybrid_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_hybrid_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".AnalogFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_analog_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_analog_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".DualFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_dual_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_dual_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".FibonacciFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_fibonacci_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_fibonacci_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".TartarianFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_tartarian_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_tartarian_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".SundialFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_sundial_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_sundial_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".DayNightFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_daynight_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_daynight_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".FixedFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_fixed_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_fixed_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".VeniceFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_venice_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_venice_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".BinaryCatFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_binarycat_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_binarycat_2x2_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MuertosFace2x2WidgetProvider"
+            android:exported="true"
+            android:label="@string/orlux_widget_muertos_2x2_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/orlux_muertos_2x2_widget_info" />
+        </receiver>
     </application>
 
     <queries>

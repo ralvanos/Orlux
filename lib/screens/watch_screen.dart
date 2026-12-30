@@ -7,10 +7,19 @@ import '../models/clock_alarm.dart';
 import '../models/clock_math.dart';
 import '../models/clock_settings.dart';
 import '../models/clock_timer.dart';
+import '../models/fixed_calendar.dart';
 import '../models/sleep_night.dart';
 import '../services/clock_storage.dart';
 import '../theme.dart';
 import '../widgets/analog_watch_face.dart';
+import '../widgets/binary_cat_clock_face.dart';
+import '../widgets/muertos_clock_face.dart';
+import '../widgets/day_night_clock_face.dart';
+import '../widgets/fibonacci_clock_face.dart';
+import '../widgets/fixed_calendar_face.dart';
+import '../widgets/sundial_clock_face.dart';
+import '../widgets/tartarian_clock_face.dart';
+import '../widgets/venice_clock_face.dart';
 
 class WatchScreen extends StatefulWidget {
   const WatchScreen({super.key});
@@ -211,7 +220,200 @@ class WatchScreenState extends State<WatchScreen> {
                                     size: mode == DisplayMode.hybrid ? 220 : 260,
                                     showUtcHand: showUtcHand,
                                     dim: dim,
+                                  )
+                                else if (mode == DisplayMode.sundial) ...[
+                                  SundialClockFace(
+                                    time: local,
+                                    size: 280,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
                                   ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.tartarian) ...[
+                                  TartarianClockFace(
+                                    time: local,
+                                    size: 240,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.fibonacci) ...[
+                                  FibonacciClockFace(
+                                    time: local,
+                                    size: 220,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.daynight) ...[
+                                  DayNightClockFace(
+                                    time: local,
+                                    size: 260,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.fixed) ...[
+                                  FixedCalendarFace(
+                                    time: local,
+                                    size: 280,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.venice) ...[
+                                  VeniceClockFace(
+                                    time: local,
+                                    size: 280,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.binarycat) ...[
+                                  BinaryCatClockFace(
+                                    time: local,
+                                    size: 280,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else if (mode == DisplayMode.muertos) ...[
+                                  MuertosClockFace(
+                                    time: local,
+                                    size: 280,
+                                    dim: dim,
+                                    use24Hour: settings.use24Hour,
+                                  ),
+                                  if (settings.showUtc) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'UTC  ${ClockMath.formatClock(
+                                        utc,
+                                        use24Hour: settings.use24Hour,
+                                      )}',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: utcColor,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
                                 if (mode == DisplayMode.hybrid ||
                                     mode == DisplayMode.digital ||
                                     mode == DisplayMode.stacked) ...[
@@ -324,6 +526,32 @@ class WatchScreenState extends State<WatchScreen> {
                       },
                     ),
                   ),
+                  if (settings.showEpoch) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Epoch  ${ClockMath.epochSeconds(_now)}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: iceColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  if (settings.showFixedDate) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      FixedCalendar.format(local),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: iceColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   _WatchGlance(
                     now: _now,

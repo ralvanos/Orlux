@@ -77,6 +77,10 @@ class ClockMath {
 
   static DateTime utcNow([DateTime? now]) => (now ?? DateTime.now()).toUtc();
 
+  /// Unix epoch seconds, always UTC.
+  static int epochSeconds([DateTime? now]) =>
+      utcNow(now).millisecondsSinceEpoch ~/ 1000;
+
   /// Next fire for [alarm] in the given zone (naive wall clock on [now]).
   static DateTime nextAlarmAt(
     ClockAlarm alarm, {

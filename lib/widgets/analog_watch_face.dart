@@ -121,6 +121,7 @@ class _WatchPainter extends CustomPainter {
               color: (dim ? ember : Colors.white).withValues(alpha: 0.55),
               fontSize: radius * 0.11,
               fontWeight: FontWeight.w600,
+              fontFamily: 'Roboto',
             ),
           ),
           textDirection: TextDirection.ltr,

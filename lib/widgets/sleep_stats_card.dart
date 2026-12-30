@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/clock_math.dart';
 import '../models/sleep_night.dart';
 import '../theme.dart';
 
@@ -10,9 +11,11 @@ class SleepStatsCard extends StatelessWidget {
     required this.onBedtime,
     required this.onWake,
     this.onResetBedtime,
+    this.onEditBedtime,
     this.onEditNight,
     this.onAddNight,
     this.bedtimeSet = false,
+    this.bedtimeMs,
     this.goalHours = 7.5,
     this.use24Hour = true,
   });
@@ -21,9 +24,11 @@ class SleepStatsCard extends StatelessWidget {
   final VoidCallback onBedtime;
   final VoidCallback onWake;
   final VoidCallback? onResetBedtime;
+  final VoidCallback? onEditBedtime;
   final void Function(SleepNight night)? onEditNight;
   final VoidCallback? onAddNight;
   final bool bedtimeSet;
+  final int? bedtimeMs;
   final double goalHours;
   final bool use24Hour;
 
@@ -35,6 +40,13 @@ class SleepStatsCard extends StatelessWidget {
     final rows = stats.last7.reversed.toList();
     final averaged = stats.last14.length;
     final gap = bars.length > 21 ? 1.0 : 3.0;
+    final bedtime = (bedtimeMs ?? 0) > 0
+        ? DateTime.fromMillisecondsSinceEpoch(bedtimeMs!)
+        : null;
+    final stale = bedtime != null && SleepMath.olderThanDay(bedtime);
+    final elapsed = bedtime == null
+        ? null
+        : SleepMath.cappedMinutes(bedtime, DateTime.now());
     return Material(
       color: OrluxColors.card,
       borderRadius: BorderRadius.circular(18),
@@ -51,8 +63,8 @@ class SleepStatsCard extends StatelessWidget {
             Text(
               average == null
                   ? bedtimeSet
-                      ? 'Bedtime is marked. I’m up logs this night, turns off alarms still set for today, and marks it skipped.'
-                      : 'Tap Going to bed when you lie down. Hours appear here after you tap I’m up or stop the alarm.'
+                      ? 'Bedtime is marked. I’m up logs this night from that time, never more than 24 hours, and turns off alarms still set for today.'
+                      : 'Tap Going to bed when you lie down. If you forget, set the date and time then. Hours appear after I’m up or a logged night.'
                   : 'Average ${average.toStringAsFixed(1)} h  ·  goal ${goalHours.toStringAsFixed(1)} h  ·  last $averaged night${averaged == 1 ? '' : 's'}',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.5),
@@ -66,6 +78,18 @@ class SleepStatsCard extends StatelessWidget {
                 '${latest.rangesLabel(use24Hour: use24Hour).isEmpty ? '' : ' · ${latest.rangesLabel(use24Hour: use24Hour)}'}'
                 '${latest.skipped ? ' · skipped alarm' : ''}',
                 style: const TextStyle(color: OrluxColors.ice, fontSize: 13),
+              ),
+            ],
+            if (bedtime != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                stale
+                    ? 'Bedtime ${_stamp(bedtime, use24Hour)} is more than 24 hours ago. Change the date and time, or log the night. Tracking stays capped at 24 hours.'
+                    : 'In bed since ${_stamp(bedtime, use24Hour)} · ${(elapsed! / 60).toStringAsFixed(1)} h so far',
+                style: TextStyle(
+                  color: stale ? OrluxColors.danger : OrluxColors.ice,
+                  fontSize: 13,
+                ),
               ),
             ],
             if (bars.isNotEmpty) ...[
@@ -122,7 +146,7 @@ class SleepStatsCard extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 12),
-            if (bedtimeSet)
+            if (bedtimeSet) ...[
               Row(
                 children: [
                   Expanded(
@@ -134,13 +158,20 @@ class SleepStatsCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: onResetBedtime ?? onBedtime,
-                      child: const Text('Reset bedtime'),
+                      onPressed: onEditBedtime ?? onBedtime,
+                      child: const Text('Change bedtime'),
                     ),
                   ),
                 ],
-              )
-            else
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: onResetBedtime ?? onBedtime,
+                  child: const Text('Reset bedtime'),
+                ),
+              ),
+            ] else
               FilledButton.tonal(
                 onPressed: onBedtime,
                 child: const Text('Going to bed'),
@@ -222,4 +253,22 @@ class _SleepNightRow extends StatelessWidget {
       ),
     );
   }
+}
+
+String _stamp(DateTime dt, bool use24Hour) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${months[dt.month - 1]} ${dt.day} ${ClockMath.formatHm(dt, use24Hour: use24Hour)}';
 }
