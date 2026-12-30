@@ -1,5 +1,28 @@
 import 'clock_math.dart';
 
+class SleepMath {
+  SleepMath._();
+
+  static const int maxMinutes = 24 * 60;
+
+  static int cappedMinutes(DateTime bedtime, DateTime wake) {
+    final minutes = wake.difference(bedtime).inMinutes;
+    if (minutes < 1) return 0;
+    if (minutes > maxMinutes) return maxMinutes;
+    return minutes;
+  }
+
+  static bool olderThanDay(DateTime bedtime, [DateTime? now]) {
+    return (now ?? DateTime.now()).difference(bedtime) >
+        const Duration(hours: 24);
+  }
+
+  static DateTime cappedWake(DateTime bedtime, DateTime wake) {
+    final cap = bedtime.add(const Duration(hours: 24));
+    return wake.isAfter(cap) ? cap : wake;
+  }
+}
+
 class SleepSpan {
   const SleepSpan({
     required this.startMs,
@@ -210,11 +233,13 @@ class WakeUpResult {
     this.night,
     this.silencedAlarm = false,
     this.stoppedRinging = false,
+    this.needsBedtimeFix = false,
   });
 
   final SleepNight? night;
   final bool silencedAlarm;
   final bool stoppedRinging;
+  final bool needsBedtimeFix;
 }
 
 class SleepStats {

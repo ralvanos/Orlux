@@ -4,8 +4,14 @@ import 'package:orlux/models/clock_math.dart';
 import 'package:orlux/models/clock_settings.dart';
 import 'package:orlux/models/clock_timer.dart';
 import 'package:orlux/models/federal_holidays.dart';
+import 'package:orlux/models/fibonacci_clock.dart';
+import 'package:orlux/models/fixed_calendar.dart';
+import 'package:orlux/models/sundial_clock.dart';
+import 'package:orlux/models/tartarian_clock.dart';
+import 'package:orlux/models/venice_clock.dart';
 import 'package:orlux/models/sleep_night.dart';
 import 'package:orlux/services/auto_lock_policy.dart';
+import 'package:orlux/services/clock_storage.dart';
 import 'package:orlux/services/export_crypto.dart';
 
 void main() {
@@ -361,7 +367,115 @@ void main() {
     expect(DisplayMode.hybrid.withoutUtc, DisplayMode.hybrid);
     expect(
       DisplayModeLabel.availableFaces(showUtc: false),
-      [DisplayMode.hybrid, DisplayMode.analogLocal, DisplayMode.digital],
+      [
+        DisplayMode.hybrid,
+        DisplayMode.analogLocal,
+        DisplayMode.digital,
+        DisplayMode.fibonacci,
+        DisplayMode.tartarian,
+        DisplayMode.sundial,
+        DisplayMode.daynight,
+        DisplayMode.fixed,
+        DisplayMode.venice,
+        DisplayMode.binarycat,
+        DisplayMode.muertos,
+      ],
+    );
+    expect(DisplayMode.fibonacci.withoutUtc, DisplayMode.fibonacci);
+    expect(DisplayMode.tartarian.withoutUtc, DisplayMode.tartarian);
+    expect(DisplayMode.sundial.withoutUtc, DisplayMode.sundial);
+    expect(DisplayMode.daynight.withoutUtc, DisplayMode.daynight);
+    expect(DisplayMode.fixed.withoutUtc, DisplayMode.fixed);
+    expect(DisplayMode.venice.withoutUtc, DisplayMode.venice);
+    expect(DisplayMode.binarycat.withoutUtc, DisplayMode.binarycat);
+    expect(DisplayMode.muertos.withoutUtc, DisplayMode.muertos);
+  });
+
+  test('sundial sun is up at noon and moon phase stays in range', () {
+    expect(SundialClock.sunIsUp(DateTime(2026, 10, 8, 12)), isTrue);
+    expect(SundialClock.sunDayProgress(DateTime(2026, 10, 8, 12)), closeTo(0.5, 0.08));
+    expect(SundialClock.sunIsUp(DateTime(2026, 10, 8, 22)), isFalse);
+    final phase = SundialClock.moonPhase(DateTime.utc(2026, 10, 8));
+    expect(phase, inInclusiveRange(0, 1));
+    expect(SundialClock.moonPhaseLabel(0.5), 'Full moon');
+  });
+
+  test('sundial daylight is longer near the June solstice than December', () {
+    final june = SundialClock.daylightHours(DateTime(2026, 6, 21, 12));
+    final december = SundialClock.daylightHours(DateTime(2026, 12, 21, 12));
+    expect(june, greaterThan(december + 3));
+    expect(SundialClock.solarDay(DateTime(2026, 6, 21)).sunrise, lessThan(6));
+    expect(SundialClock.solarDay(DateTime(2026, 12, 21)).sunset, lessThan(17.5));
+    expect(SundialClock.angleForHour(12), closeTo(4.7124, 0.001));
+    expect(SundialClock.nextSolarEvent(DateTime(2026, 10, 8, 12)).label, 'Sunset');
+    expect(SundialClock.nextSolarEvent(DateTime(2026, 10, 8, 22)).label, 'Dawn');
+  });
+
+  test('day and night follow the seasonal sunrise and sunset', () {
+    expect(SundialClock.sunIsUp(DateTime(2026, 6, 21, 5, 30)), isTrue);
+    expect(SundialClock.sunIsUp(DateTime(2026, 12, 21, 5, 30)), isFalse);
+    expect(SundialClock.sunIsUp(DateTime(2026, 12, 29, 21)), isFalse);
+  });
+
+  test('International Fixed Calendar keeps 28-day months and intercalary days', () {
+    final jan1 = FixedCalendar.fromGregorian(DateTime(2026, 1, 1));
+    expect(jan1.monthName, 'January');
+    expect(jan1.day, 1);
+    expect(jan1.weekdayName, 'Sunday');
+
+    final sol1 = FixedCalendar.fromGregorian(DateTime(2026, 6, 18));
+    expect(sol1.monthName, 'Sol');
+    expect(sol1.day, 1);
+    expect(sol1.weekdayName, 'Sunday');
+
+    final yearDay = FixedCalendar.fromGregorian(DateTime(2026, 12, 31));
+    expect(yearDay.isYearDay, isTrue);
+    expect(yearDay.weekdayName, 'No weekday');
+
+    final leapDay = FixedCalendar.fromGregorian(DateTime(2024, 6, 17));
+    expect(leapDay.isLeapDay, isTrue);
+    final afterLeap = FixedCalendar.fromGregorian(DateTime(2024, 6, 18));
+    expect(afterLeap.monthName, 'Sol');
+    expect(afterLeap.day, 1);
+    expect(FixedCalendar.fromGregorian(DateTime(2024, 12, 31)).isYearDay, isTrue);
+    expect(FixedCalendar.format(DateTime(2026, 12, 4)), 'December 2  ·  Monday');
+    expect(FixedCalendar.format(DateTime(2026, 12, 29)), 'December 27  ·  Friday');
+  });
+
+  test('Tartarian clock uses 17 day hours and 7 night hours', () {
+    expect(TartarianClock.isDay(DateTime(2026, 10, 8, 6)), isTrue);
+    expect(TartarianClock.hourNumber(DateTime(2026, 10, 8, 6)), 1);
+    expect(TartarianClock.slavicHour(DateTime(2026, 10, 8, 6)), 'А');
+    expect(TartarianClock.hourNumber(DateTime(2026, 10, 8, 12, 30)), 7);
+    expect(TartarianClock.hourNumber(DateTime(2026, 10, 8, 22, 59)), 17);
+    expect(TartarianClock.slavicHour(DateTime(2026, 10, 8, 22)), 'ЗІ');
+    expect(TartarianClock.isDay(DateTime(2026, 10, 8, 23)), isFalse);
+    expect(TartarianClock.hourNumber(DateTime(2026, 10, 8, 23)), 1);
+    expect(TartarianClock.hourNumber(DateTime(2026, 10, 9, 5, 59)), 7);
+    expect(TartarianClock.trackLabel(DateTime(2026, 10, 9, 5)), 'Night');
+  });
+
+  test('Venice clock counts Italian hours from sunset', () {
+    final sunset = VeniceClock.sunsetHour(DateTime(2026, 12, 29));
+    expect(sunset, lessThan(17.2));
+    expect(sunset, greaterThan(16.0));
+    final afterSunset = DateTime(2026, 12, 29).add(
+      Duration(minutes: (sunset * 60).round() + 10),
+    );
+    expect(VeniceClock.italianHour(afterSunset), 24);
+    expect(VeniceClock.romanItalianHour(afterSunset), 'XXIV');
+    expect(VeniceClock.italianHour(DateTime(2026, 12, 29, 10, 8)), greaterThan(12));
+    expect(VeniceClock.zodiacSign(DateTime(2026, 1, 5)), 'Capricorn');
+    expect(VeniceClock.panelHourRoman(DateTime(2026, 12, 29, 10, 8)), 'X');
+    expect(VeniceClock.panelMinuteLabel(DateTime(2026, 12, 29, 10, 8)), '05');
+    expect(VeniceClock.panelMinuteLabel(DateTime(2026, 12, 29, 10, 0)), '00');
+    expect(VeniceClock.panelHourRoman(DateTime(2026, 12, 29, 0, 8)), 'XII');
+  });
+
+  test('epoch seconds are Unix UTC', () {
+    expect(
+      ClockMath.epochSeconds(DateTime.utc(2026, 10, 8, 0, 0, 0)),
+      1791417600,
     );
   });
 
@@ -508,6 +622,68 @@ void main() {
         exceptId: '7',
       ),
       isEmpty,
+    );
+  });
+
+  test('sleep tracking caps at 24 hours from the marked bedtime', () {
+    final bedtime = DateTime(2026, 10, 7, 23);
+    expect(
+      SleepMath.cappedMinutes(bedtime, DateTime(2026, 10, 8, 7)),
+      8 * 60,
+    );
+    expect(
+      SleepMath.cappedMinutes(bedtime, DateTime(2026, 10, 9, 1)),
+      SleepMath.maxMinutes,
+    );
+    expect(SleepMath.olderThanDay(bedtime, DateTime(2026, 10, 9, 0)), isTrue);
+    expect(
+      SleepMath.cappedWake(bedtime, DateTime(2026, 10, 9, 1)),
+      DateTime(2026, 10, 8, 23),
+    );
+  });
+
+  test('Fibonacci clock sums hours and five-minute units', () {
+    final roles = FibonacciClock.rolesFor(DateTime(2026, 10, 8, 3, 25));
+    expect(FibonacciClock.sumFor(roles, FibSquareRole.hours), 3);
+    expect(FibonacciClock.sumFor(roles, FibSquareRole.minutes), 5);
+    final noon = FibonacciClock.rolesFor(DateTime(2026, 10, 8, 12, 0));
+    expect(FibonacciClock.sumFor(noon, FibSquareRole.hours), 12);
+    expect(FibonacciClock.sumFor(noon, FibSquareRole.minutes), 0);
+    final midnight = FibonacciClock.rolesFor(DateTime(2026, 10, 8, 0, 5));
+    expect(FibonacciClock.hourValue(DateTime(2026, 10, 8, 0, 5)), 12);
+    expect(FibonacciClock.sumFor(midnight, FibSquareRole.hours), 12);
+    expect(FibonacciClock.sumFor(midnight, FibSquareRole.minutes), 1);
+    final nineTwentyFive = FibonacciClock.rolesFor(DateTime(2026, 10, 8, 9, 25));
+    expect(FibonacciClock.sumFor(nineTwentyFive, FibSquareRole.hours), 9);
+    expect(FibonacciClock.sumFor(nineTwentyFive, FibSquareRole.minutes), 5);
+    final eightFortyThree = FibonacciClock.rolesFor(DateTime(2026, 10, 8, 8, 43));
+    expect(FibonacciClock.sumFor(eightFortyThree, FibSquareRole.hours), 8);
+    expect(FibonacciClock.sumFor(eightFortyThree, FibSquareRole.minutes), 8);
+    for (var hour = 0; hour < 24; hour++) {
+      for (var minute = 0; minute < 60; minute++) {
+        final time = DateTime(2026, 10, 8, hour, minute);
+        final painted = FibonacciClock.rolesFor(time);
+        expect(
+          FibonacciClock.sumFor(painted, FibSquareRole.hours),
+          FibonacciClock.hourValue(time),
+        );
+        expect(
+          FibonacciClock.sumFor(painted, FibSquareRole.minutes),
+          minute ~/ 5,
+        );
+      }
+    }
+  });
+
+  test('export file name matches the Tavryn backup stamp', () {
+    final now = DateTime(2026, 10, 23, 15, 4, 7);
+    expect(
+      ClockStorage.exportFileName(now: now),
+      'Orlux_Backup_2026-10-23_15-04-07.json',
+    );
+    expect(
+      ClockStorage.exportFileName(now: now, encrypted: true),
+      'Orlux_Backup_2026-10-23_15-04-07.enc.json',
     );
   });
 

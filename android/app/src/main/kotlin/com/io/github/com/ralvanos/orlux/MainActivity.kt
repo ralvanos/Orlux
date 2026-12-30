@@ -49,6 +49,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "stop" -> {
                     NativeAlerts.stop(this)
+                    clearLaunchPayload()
+                    result.success(null)
+                }
+                "clearPending" -> {
+                    NativeAlerts.clearPending(this)
+                    clearLaunchPayload()
                     result.success(null)
                 }
                 "cancelIds" -> {
@@ -95,14 +101,20 @@ class MainActivity : FlutterActivity() {
         if (!payload.isNullOrEmpty()) {
             NativeAlerts.stashPending(this, payload)
         }
+        clearLaunchPayload()
         deliverPending()
     }
 
     private fun deliverPending() {
         val payload = NativeAlerts.takePending(this)
+        clearLaunchPayload()
         if (!payload.isNullOrEmpty()) {
             alertsChannel?.invokeMethod("fired", payload)
         }
+    }
+
+    private fun clearLaunchPayload() {
+        intent?.removeExtra(NativeAlerts.EXTRA_PAYLOAD)
     }
 
     private fun isBatteryExempt(): Boolean {

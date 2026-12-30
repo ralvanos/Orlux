@@ -38,8 +38,8 @@ class SleepEditSheet extends StatefulWidget {
 class _StretchDraft {
   _StretchDraft({required this.start, required this.end});
 
-  TimeOfDay start;
-  TimeOfDay end;
+  DateTime start;
+  DateTime end;
 }
 
 class _SleepEditSheetState extends State<SleepEditSheet> {
@@ -61,39 +61,38 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
             DateTime(today.year, today.month, today.day));
     final spans = existing?.resolvedSpans ?? const <SleepSpan>[];
     if (spans.isEmpty) {
+      final evening = _wakeDay.subtract(const Duration(days: 1));
       _stretches = [
         _StretchDraft(
-          start: const TimeOfDay(hour: 23, minute: 0),
-          end: const TimeOfDay(hour: 7, minute: 0),
+          start: DateTime(evening.year, evening.month, evening.day, 23),
+          end: DateTime(_wakeDay.year, _wakeDay.month, _wakeDay.day, 7),
         ),
       ];
     } else {
       _stretches = [
         for (final span in spans)
           _StretchDraft(
-            start: TimeOfDay.fromDateTime(
-              DateTime.fromMillisecondsSinceEpoch(span.startMs),
-            ),
-            end: TimeOfDay.fromDateTime(
-              DateTime.fromMillisecondsSinceEpoch(span.endMs),
-            ),
+            start: DateTime.fromMillisecondsSinceEpoch(span.startMs),
+            end: DateTime.fromMillisecondsSinceEpoch(span.endMs),
           ),
       ];
+      _wakeDay = DateTime(
+        _stretches.last.end.year,
+        _stretches.last.end.month,
+        _stretches.last.end.day,
+      );
     }
   }
-
-  String get _dateKey => ClockMath.dateKey(_wakeDay);
 
   List<SleepSpan?> get _aligned {
     return [
       for (final stretch in _stretches)
-        SleepSpan.onWakeDay(
-          wakeDay: _wakeDay,
-          startHour: stretch.start.hour,
-          startMinute: stretch.start.minute,
-          endHour: stretch.end.hour,
-          endMinute: stretch.end.minute,
-        ),
+        stretch.end.isAfter(stretch.start)
+            ? SleepSpan(
+                startMs: stretch.start.millisecondsSinceEpoch,
+                endMs: stretch.end.millisecondsSinceEpoch,
+              )
+            : null,
     ];
   }
 
@@ -105,20 +104,31 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
     for (final span in merged) {
       minutes += span.minutes;
     }
-    if (minutes < 1 || minutes > 24 * 60) return null;
+    if (minutes < 1 || minutes > SleepMath.maxMinutes) return null;
+    final wake = DateTime.fromMillisecondsSinceEpoch(merged.last.endMs);
     return SleepNight.fromSpans(
-      dateKey: _dateKey,
+      dateKey: ClockMath.dateKey(wake),
       spans: placed,
       alarmId: _alarmId,
       skipped: _skipped,
     );
   }
 
-  Future<void> _pickTime(_StretchDraft stretch, {required bool start}) async {
-    final current = start ? stretch.start : stretch.end;
-    final picked = await showTimePicker(
+  Future<DateTime?> _pickDateTime(DateTime current) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final pickedDate = await showDatePicker(
       context: context,
-      initialTime: current,
+      initialDate: current.isAfter(now)
+          ? today
+          : DateTime(current.year, current.month, current.day),
+      firstDate: DateTime(today.year - 2),
+      lastDate: today,
+    );
+    if (pickedDate == null || !mounted) return null;
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
@@ -128,17 +138,30 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
         );
       },
     );
+    if (pickedTime == null) return null;
+    return DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+  }
+
+  Future<void> _pickStretch(_StretchDraft stretch, {required bool start}) async {
+    final picked = await _pickDateTime(start ? stretch.start : stretch.end);
     if (picked == null) return;
     setState(() {
       if (start) {
         stretch.start = picked;
       } else {
         stretch.end = picked;
+        _wakeDay = DateTime(picked.year, picked.month, picked.day);
       }
     });
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickWakeDay() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
@@ -148,8 +171,14 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
       lastDate: today,
     );
     if (picked == null) return;
+    final next = DateTime(picked.year, picked.month, picked.day);
+    final delta = next.difference(_wakeDay);
     setState(() {
-      _wakeDay = DateTime(picked.year, picked.month, picked.day);
+      _wakeDay = next;
+      for (final stretch in _stretches) {
+        stretch.start = stretch.start.add(delta);
+        stretch.end = stretch.end.add(delta);
+      }
     });
   }
 
@@ -158,28 +187,19 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
     setState(() {
       _stretches.add(
         _StretchDraft(
-          start: _shift(last, 120),
-          end: _shift(last, 240),
+          start: last.add(const Duration(hours: 2)),
+          end: last.add(const Duration(hours: 4)),
         ),
       );
     });
   }
 
-  TimeOfDay _shift(TimeOfDay time, int minutes) {
-    final total = (time.hour * 60 + time.minute + minutes) % (24 * 60);
-    return TimeOfDay(hour: total ~/ 60, minute: total % 60);
-  }
-
   void _save() {
-    if (widget.existing == null && widget.takenDateKeys.contains(_dateKey)) {
-      _toast('That morning is already logged. Tap it in the list to edit.');
-      return;
-    }
     final preview = _preview;
     if (preview == null) {
       final placed = [for (final span in _aligned) if (span != null) span];
       if (placed.length != _stretches.length) {
-        _toast('Each stretch needs an end time after the start.');
+        _toast('Each stretch needs an end after the start.');
         return;
       }
       _toast('Sleep has to be between 1 minute and 24 hours.');
@@ -242,19 +262,21 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
     final existing = widget.existing;
     final preview = _preview;
     final mergedCount = preview?.resolvedSpans.length ?? 0;
-    final label = existing?.shortLabel ?? ClockMath.dateKey(_wakeDay);
+    final replacing = existing == null &&
+        preview != null &&
+        widget.takenDateKeys.contains(preview.dateKey);
     return EditSheetScaffold(
       onSave: _save,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            existing == null ? 'Log a night' : 'Edit $label',
+            existing == null ? 'Log a night' : 'Edit ${existing.shortLabel}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            'Set when you fell asleep and when you woke. If you were up in the middle of the night, add another stretch so that time is not counted.',
+            'Set the date and time you fell asleep and woke. Hours never exceed 24. If you were up in the middle of the night, add another stretch.',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.55),
               fontSize: 13,
@@ -264,9 +286,9 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Morning you woke'),
-            subtitle: Text(existing?.shortLabel ?? _prettyDay(_wakeDay)),
-            trailing: existing == null ? const Icon(Icons.chevron_right) : null,
-            onTap: existing == null ? _pickDate : null,
+            subtitle: Text(_prettyDay(_wakeDay)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _pickWakeDay,
           ),
           for (var i = 0; i < _stretches.length; i++) ...[
             Row(
@@ -288,41 +310,23 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
             Row(
               children: [
                 Expanded(
-                  child: _TimeButton(
+                  child: _StampButton(
                     label: 'Fell asleep',
-                    value: ClockMath.formatHourMinute(
-                      _stretches[i].start.hour,
-                      _stretches[i].start.minute,
-                      use24Hour: widget.use24Hour,
-                    ),
-                    onTap: () => _pickTime(_stretches[i], start: true),
+                    value: _stamp(_stretches[i].start),
+                    onTap: () => _pickStretch(_stretches[i], start: true),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _TimeButton(
+                  child: _StampButton(
                     label: 'Woke',
-                    value: ClockMath.formatHourMinute(
-                      _stretches[i].end.hour,
-                      _stretches[i].end.minute,
-                      use24Hour: widget.use24Hour,
-                    ),
-                    onTap: () => _pickTime(_stretches[i], start: false),
+                    value: _stamp(_stretches[i].end),
+                    onTap: () => _pickStretch(_stretches[i], start: false),
                   ),
                 ),
               ],
             ),
-            if (_aligned[i] != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: Text(
-                  '${_stamp(DateTime.fromMillisecondsSinceEpoch(_aligned[i]!.startMs))} – ${_stamp(DateTime.fromMillisecondsSinceEpoch(_aligned[i]!.endMs))}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.45),
-                    fontSize: 12,
-                  ),
-                ),
-              ),
+            const SizedBox(height: 8),
           ],
           Align(
             alignment: Alignment.centerLeft,
@@ -333,18 +337,11 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
             ),
           ),
           Text(
-            'A start from noon onward counts as the evening before this morning.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.45),
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
             preview == null
                 ? 'Set a start and end for each stretch.'
                 : '${preview.hours.toStringAsFixed(1)} h asleep'
-                    '${mergedCount < _stretches.length ? ' · overlapping stretches are combined' : ''}',
+                    '${mergedCount < _stretches.length ? ' · overlapping stretches are combined' : ''}'
+                    '${replacing ? ' · this morning is already logged and will be updated' : ''}',
             style: const TextStyle(
               color: OrluxColors.ice,
               fontWeight: FontWeight.w700,
@@ -392,8 +389,8 @@ class _SleepEditSheetState extends State<SleepEditSheet> {
   }
 }
 
-class _TimeButton extends StatelessWidget {
-  const _TimeButton({
+class _StampButton extends StatelessWidget {
+  const _StampButton({
     required this.label,
     required this.value,
     required this.onTap,
@@ -427,7 +424,7 @@ class _TimeButton extends StatelessWidget {
               Text(
                 value,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
               ),

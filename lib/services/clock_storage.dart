@@ -74,10 +74,13 @@ class ClockStorage {
   static const keyBedtimeReminder = 'bedtime_reminder';
   static const keySleepGoal = 'sleep_goal_minutes';
   static const keyWidgetSeconds = 'widget_seconds';
+  static const keyShowEpoch = 'show_epoch';
+  static const keyShowFixedDate = 'show_fixed_date';
   static const keyTimers = 'timers';
   static const keyAlarms = 'alarms';
   static const keySleepNights = 'sleep_nights';
   static const keyBedtimeMs = 'sleep_bedtime_ms';
+  static const keyDismissedAlert = 'dismissed_alert_stamp';
 
   static const actionSnooze = 'orlux_snooze';
   static const actionStop = 'orlux_stop';
@@ -106,6 +109,7 @@ class ClockStorage {
   static bool _initialized = false;
   static bool _settlingAlarms = false;
   static final Map<String, String> _firedAlarmMinutes = {};
+  static String? _dismissedAlertStamp;
   static Timer? _alarmRingStop;
   static final Set<int> _shownTimerStatusIds = {};
   static final ValueNotifier<int> sleepRevision = ValueNotifier<int>(0);
@@ -227,6 +231,7 @@ class ClockStorage {
         await handleNativeFire(call.arguments as String?);
       }
     });
+    await _loadFiredAlarms();
     await rescheduleAll();
     await handleNativeFire(await NativeAlerts.takePending());
   }
@@ -364,6 +369,8 @@ class ClockStorage {
       bedtimeReminder: await _store.getBool(keyBedtimeReminder) ?? true,
       sleepGoalMinutes: await _store.getInt(keySleepGoal) ?? 450,
       widgetSeconds: await _store.getBool(keyWidgetSeconds) ?? true,
+      showEpoch: await _store.getBool(keyShowEpoch) ?? false,
+      showFixedDate: await _store.getBool(keyShowFixedDate) ?? false,
     );
   }
 
@@ -383,6 +390,8 @@ class ClockStorage {
     await _store.setBool(keyBedtimeReminder, settings.bedtimeReminder);
     await _store.setInt(keySleepGoal, settings.sleepGoalMinutes);
     await _store.setBool(keyWidgetSeconds, settings.widgetSeconds);
+    await _store.setBool(keyShowEpoch, settings.showEpoch);
+    await _store.setBool(keyShowFixedDate, settings.showFixedDate);
     await rescheduleAll();
   }
 
@@ -473,6 +482,7 @@ class ClockStorage {
       next = timer.copyWith(
         delayUntil: clock.add(Duration(seconds: timer.delaySeconds)),
       );
+      await _clearDismissedIf('timer:${next.id}');
       await upsertTimer(next);
       await _feedback();
       return next;
@@ -481,6 +491,7 @@ class ClockStorage {
       next = timer.copyWith(accumulatedMs: 0, clearRunning: true);
     }
     next = next.copyWith(runningSince: clock, clearDelayUntil: true);
+    await _clearDismissedIf('timer:${next.id}');
     await upsertTimer(next);
     await _feedback();
     return next;
@@ -650,6 +661,7 @@ class ClockStorage {
   }
 
   static Future<void> _onTimerFinished(ClockTimer timer) async {
+    if (await _alertWasDismissed({'k': 'timer', 'id': timer.id})) return;
     TimerRing.instance.show(timer.name);
     await _playTimerAlert(timer);
     try {
@@ -783,6 +795,11 @@ class ClockStorage {
             scheduledDate: tz.TZDateTime.from(until.toUtc(), tz.local),
             notificationDetails: delayDetails,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            payload: jsonEncode({
+              'k': 'timer',
+              'id': timer.id,
+              'phase': 'delay',
+            }),
           );
         }
         if (!timer.isCountdown || !timer.isRunning) continue;
@@ -796,6 +813,11 @@ class ClockStorage {
           scheduledDate: when,
           notificationDetails: doneDetails,
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: jsonEncode({
+            'k': 'timer',
+            'id': timer.id,
+            'phase': 'done',
+          }),
         );
       }
     } catch (e) {
@@ -1171,7 +1193,7 @@ class ClockStorage {
     final settings = await getSettings();
     final wall = alarm.useUtc ? DateTime.now().toUtc() : wallNow(settings);
     await _silenceUntilNext(alarm);
-    await _logSleep(alarm, skipped: true, wake: wall);
+    await _logSleep(alarm, skipped: true, wake: wall, requireBedtime: true);
   }
 
   /// Turns off the next ring without logging sleep.
@@ -1215,6 +1237,14 @@ class ClockStorage {
     }
     final pending = await pendingBedtimeMs();
     if (pending != null && pending > 0) {
+      final bedtime = DateTime.fromMillisecondsSinceEpoch(pending);
+      if (SleepMath.olderThanDay(bedtime)) {
+        return WakeUpResult(
+          silencedAlarm: silence.isNotEmpty,
+          stoppedRinging: ringing != null,
+          needsBedtimeFix: true,
+        );
+      }
       final night = await endSleepSession(
         skipped: ringing == null && silence.isNotEmpty,
       );
@@ -1239,8 +1269,9 @@ class ClockStorage {
     );
   }
 
-  static Future<void> markBedtime() async {
-    await _store.setInt(keyBedtimeMs, DateTime.now().millisecondsSinceEpoch);
+  static Future<void> markBedtime({DateTime? at}) async {
+    final when = at ?? DateTime.now();
+    await _store.setInt(keyBedtimeMs, when.millisecondsSinceEpoch);
     sleepRevision.value++;
   }
 
@@ -1290,6 +1321,19 @@ class ClockStorage {
     await _writeSleepNights(nights);
   }
 
+  static Future<void> clearBedtimeIfLogged(SleepNight night) async {
+    final pending = await pendingBedtimeMs();
+    if (pending == null || pending <= 0) return;
+    final bedtime = DateTime.fromMillisecondsSinceEpoch(pending);
+    final wake = night.wakeMs > 0
+        ? DateTime.fromMillisecondsSinceEpoch(night.wakeMs)
+        : DateTime.now();
+    if (!bedtime.isAfter(wake) &&
+        ClockMath.dateKey(wake) == night.dateKey) {
+      await clearBedtime();
+    }
+  }
+
   static Future<void> deleteSleepNight(String dateKey) async {
     final nights = await getSleepNights();
     nights.removeWhere((item) => item.dateKey == dateKey);
@@ -1316,35 +1360,24 @@ class ClockStorage {
     if (alarm != null && !alarm.trackSleep && !requireBedtime) return null;
     final now = wake ?? DateTime.now();
     final stored = await _store.getInt(keyBedtimeMs);
-    DateTime bedtime;
-    if (stored != null && stored > 0) {
-      bedtime = DateTime.fromMillisecondsSinceEpoch(stored);
-    } else if (requireBedtime) {
-      return null;
-    } else if (alarm != null) {
-      bedtime = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        alarm.bedtimeHour,
-        alarm.bedtimeMinute,
-      );
-      if (!bedtime.isBefore(now)) {
-        bedtime = bedtime.subtract(const Duration(days: 1));
-      }
-    } else {
-      return null;
-    }
+    if (stored == null || stored <= 0) return null;
+    final bedtime = DateTime.fromMillisecondsSinceEpoch(stored);
+    if (SleepMath.olderThanDay(bedtime, now)) return null;
     var end = now;
-    var minutes = end.difference(bedtime).inMinutes;
+    var minutes = SleepMath.cappedMinutes(bedtime, end);
     if (minutes < 1) return null;
-    if (minutes > 24 * 60) {
-      minutes = 24 * 60;
-      end = bedtime.add(Duration(minutes: minutes));
-    }
+    end = SleepMath.cappedWake(bedtime, end);
     final nights = await getSleepNights();
     final key = ClockMath.dateKey(now);
-    nights.removeWhere((n) => n.dateKey == key);
+    SleepNight? existing;
+    for (final item in nights) {
+      if (item.dateKey == key) existing = item;
+    }
+    if (existing != null) {
+      await _store.setInt(keyBedtimeMs, 0);
+      sleepRevision.value++;
+      return existing;
+    }
     final night = SleepNight(
       dateKey: key,
       minutes: minutes,
@@ -1369,7 +1402,11 @@ class ClockStorage {
     final data = NativeAlerts.decodePayload(raw);
     if (data == null) return;
     if (data['k'] == 'dismiss') {
-      await haltAlerts(clearOverlays: true);
+      if (AlarmRing.instance.isRinging) {
+        await stopRingingAlarm();
+      } else {
+        await stopRingingTimer();
+      }
       return;
     }
     if (data['k'] == 'alarm') {
@@ -1379,18 +1416,25 @@ class ClockStorage {
           .where((a) => a.id == ringing.id)
           .toList();
       final alarm = stored.isEmpty ? ringing : stored.first;
-      AlarmRing.instance.show(alarm);
+      if (await _alarmAlreadyHandled(alarm)) return;
+      if (await _alertWasDismissed(data)) {
+        final settings = await getSettings();
+        final wall = alarm.useUtc ? DateTime.now().toUtc() : wallNow(settings);
+        if (!_alarmMatchesMinute(alarm, wall)) return;
+      }
       await _onAlarmFired(alarm, fromNative: true);
       return;
     }
     if (data['k'] == 'timer') {
+      if (await _alertWasDismissed(data)) return;
       final id = data['id'] as String? ?? '';
+      final phase = data['phase'] as String? ?? 'done';
+      await settleCompleted();
+      if (phase == 'delay') return;
       final timers = await getTimers();
       final match = timers.where((t) => t.id == id);
-      TimerRing.instance.show(
-        match.isEmpty ? 'Timer' : match.first.name,
-      );
-      await settleCompleted();
+      if (match.isEmpty || !match.first.isFinished) return;
+      TimerRing.instance.show(match.first.name);
     }
   }
 
@@ -1411,7 +1455,11 @@ class ClockStorage {
           'body': 'Timer started',
           'loop': false,
           'soundPath': '',
-          'payload': jsonEncode({'k': 'timer', 'id': timer.id}),
+          'payload': jsonEncode({
+            'k': 'timer',
+            'id': timer.id,
+            'phase': 'delay',
+          }),
           'snooze': 0,
           'needsCode': false,
           'kind': 'timer',
@@ -1428,7 +1476,11 @@ class ClockStorage {
             'body': 'Countdown finished',
             'loop': true,
             'soundPath': '',
-            'payload': jsonEncode({'k': 'timer', 'id': timer.id}),
+            'payload': jsonEncode({
+              'k': 'timer',
+              'id': timer.id,
+              'phase': 'done',
+            }),
             'snooze': 0,
             'needsCode': false,
             'kind': 'timer',
@@ -1509,6 +1561,7 @@ class ClockStorage {
   static Future<void> haltAlerts({bool clearOverlays = false}) async {
     _alarmRingStop?.cancel();
     await NativeAlerts.stop();
+    await NativeAlerts.clearPending();
     await SoundService.instance.stop();
     if (clearOverlays) {
       AlarmRing.instance.clear();
@@ -1518,20 +1571,45 @@ class ClockStorage {
 
   static Future<void> stopRingingAlarm() async {
     final ringing = AlarmRing.instance.ringing.value;
+    if (ringing != null) {
+      await _rememberFiredAlarm(ringing);
+      await _rememberDismissed('alarm:${ringing.id}');
+    }
     await haltAlerts(clearOverlays: true);
     if (ringing != null) {
       await _notifications.cancel(id: _liveAlarmNotifId(ringing.id));
-      await _logSleep(ringing, skipped: false);
+      await _logSleep(ringing, skipped: false, requireBedtime: true);
     }
   }
 
   static Future<void> stopRingingTimer() async {
+    final ringingName = TimerRing.instance.ringing.value;
     await haltAlerts(clearOverlays: true);
-    for (final timer in await getTimers()) {
+    final timers = await getTimers();
+    var changed = false;
+    final next = <ClockTimer>[];
+    for (final timer in timers) {
       await _notifications.cancel(
         id: _timerLiveIdBase + (timer.id.hashCode.abs() % 4000),
       );
+      final shouldReset = timer.isFinished ||
+          (ringingName != null && timer.name == ringingName && timer.isCountdown);
+      if (shouldReset) {
+        next.add(
+          timer.copyWith(
+            accumulatedMs: 0,
+            clearRunning: true,
+            laps: const [],
+            clearDelayUntil: true,
+          ),
+        );
+        changed = true;
+        await _rememberDismissed('timer:${timer.id}');
+      } else {
+        next.add(timer);
+      }
     }
+    if (changed) await saveTimers(next);
   }
 
   static Future<void> snoozeRingingAlarm() async {
@@ -1541,6 +1619,7 @@ class ClockStorage {
       return;
     }
     _alarmRingStop?.cancel();
+    await _rememberFiredAlarm(ringing);
     await haltAlerts();
     AlarmRing.instance.clear();
     TimerRing.instance.clear();
@@ -1577,7 +1656,7 @@ class ClockStorage {
         final stamp =
             '${wall.year}-${wall.month}-${wall.day} ${wall.hour}:${wall.minute}';
         if (_firedAlarmMinutes[alarm.id] == stamp) continue;
-        _firedAlarmMinutes[alarm.id] = stamp;
+        if (await _alarmAlreadyHandled(alarm, stamp: stamp)) continue;
         await _onAlarmFired(alarm);
       }
     } catch (e) {
@@ -1603,14 +1682,19 @@ class ClockStorage {
     ClockAlarm alarm, {
     bool fromNative = false,
   }) async {
-    AlarmRing.instance.show(alarm);
     final now = DateTime.now();
     final stamp =
         '${now.year}-${now.month}-${now.day} ${now.hour}:${now.minute}';
-    if (_firedAlarmMinutes[alarm.id] == stamp && fromNative) {
+    if (await _alarmAlreadyHandled(alarm, stamp: stamp)) {
       return;
     }
-    _firedAlarmMinutes[alarm.id] = stamp;
+    if (_dismissedAlertStamp != null &&
+        _dismissedAlertStamp!.startsWith('alarm:${alarm.id}:') &&
+        _dismissedAlertStamp != 'alarm:${alarm.id}:$stamp') {
+      await _clearDismissedIf('alarm:${alarm.id}');
+    }
+    AlarmRing.instance.show(alarm);
+    await _rememberFiredAlarm(alarm, stamp: stamp);
     final settings = await getSettings();
     if (!fromNative) {
       if (settings.haptics) {
@@ -1678,6 +1762,20 @@ class ClockStorage {
     };
   }
 
+  /// Suggested save name, e.g. `Orlux_Backup_2026-10-23_15-26-04.json`.
+  ///
+  /// PIN-protected files use `.enc.json`. [now] is read as local clock fields.
+  @visibleForTesting
+  static String exportFileName({DateTime? now, bool encrypted = false}) {
+    final clock = now ?? DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final stamp = '${clock.year.toString().padLeft(4, '0')}-'
+        '${two(clock.month)}-${two(clock.day)}_'
+        '${two(clock.hour)}-${two(clock.minute)}-${two(clock.second)}';
+    final extension = encrypted ? '.enc.json' : '.json';
+    return 'Orlux_Backup_$stamp$extension';
+  }
+
   static Future<ExportResult> exportData({String? passphrase}) async {
     try {
       final data = await buildExportMap();
@@ -1693,9 +1791,9 @@ class ClockStorage {
         dialogTitle: passphrase != null && passphrase.isNotEmpty
             ? 'Save PIN-protected backup'
             : 'Save backup',
-        fileName: passphrase != null && passphrase.isNotEmpty
-            ? 'orlux_backup.enc.json'
-            : 'orlux_backup.json',
+        fileName: exportFileName(
+          encrypted: passphrase != null && passphrase.isNotEmpty,
+        ),
         bytes: Uint8List.fromList(utf8.encode(payload)),
       );
       if (saved == null) return ExportResult.cancelled;
@@ -1792,6 +1890,59 @@ class ClockStorage {
     copy.remove('export_note');
     await _store.applyMap(copy);
     await rescheduleAll();
+  }
+
+  static String _minuteStamp([DateTime? now]) {
+    final wall = now ?? DateTime.now();
+    return '${wall.year}-${wall.month}-${wall.day} ${wall.hour}:${wall.minute}';
+  }
+
+  static Future<void> _loadFiredAlarms() async {
+    _dismissedAlertStamp = await _store.getString(keyDismissedAlert);
+  }
+
+  static Future<void> _rememberFiredAlarm(
+    ClockAlarm alarm, {
+    String? stamp,
+  }) async {
+    _firedAlarmMinutes[alarm.id] = stamp ?? _minuteStamp();
+  }
+
+  static Future<void> _clearDismissedIf(String id) async {
+    _dismissedAlertStamp ??= await _store.getString(keyDismissedAlert);
+    final stamp = _dismissedAlertStamp;
+    if (stamp == null || !stamp.startsWith('$id:')) return;
+    _dismissedAlertStamp = '';
+    await _store.setString(keyDismissedAlert, '');
+  }
+
+  static Future<void> _rememberDismissed(String id) async {
+    _dismissedAlertStamp = '$id:${_minuteStamp()}';
+    await _store.setString(keyDismissedAlert, _dismissedAlertStamp!);
+  }
+
+  static Future<bool> _alarmAlreadyHandled(
+    ClockAlarm alarm, {
+    String? stamp,
+  }) async {
+    _dismissedAlertStamp ??= await _store.getString(keyDismissedAlert);
+    final current = stamp ?? _minuteStamp();
+    return _dismissedAlertStamp == 'alarm:${alarm.id}:$current';
+  }
+
+  static Future<bool> _alertWasDismissed(Map<String, dynamic> data) async {
+    _dismissedAlertStamp ??= await _store.getString(keyDismissedAlert);
+    final stamp = _dismissedAlertStamp;
+    if (stamp == null || stamp.isEmpty) return false;
+    if (data['k'] == 'alarm') {
+      final id = data['id'] as String? ?? '';
+      return stamp.startsWith('alarm:$id:');
+    }
+    if (data['k'] == 'timer') {
+      final id = data['id'] as String? ?? '';
+      return stamp.startsWith('timer:$id:');
+    }
+    return false;
   }
 }
 

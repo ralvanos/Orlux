@@ -2,7 +2,7 @@
 
 **Orlux** is a standalone, offline Android clock (watch face, timers, alarms, sleep hours). Package `com.io.github.com.ralvanos.orlux`.
 
-Last updated: 23 September 2026
+Last updated: 29 December 2026
 
 ## Data collection
 
@@ -19,11 +19,11 @@ All data stays on your device:
 - Optional app PIN (stored as a salted hash only)
 - Exported backup files, only when you choose to save them
 
-Home-screen widgets read the same on-device clock and timer/alarm summary so the launcher can draw them. Widget text does not leave the device.
+Home-screen widgets read the same on-device clock, timezone, and timer/alarm summary so the launcher can draw them. Face widgets also draw the selected watch face from that local time. Widget text and drawings do not leave the device.
 
 **On-device encryption:** User data is encrypted at rest (AES-CBC). The key is kept in Android Keystore-backed storage.
 
-**Exports:** Settings → Export. Optional PIN-protect. A plaintext file is not protected once you save it elsewhere.
+**Exports:** More → Export. The suggested name is `Orlux_Backup_YYYY-MM-DD_HH-MM-SS.json`, or `.enc.json` when PIN-protected. A plaintext file is not protected once you save it elsewhere.
 
 ## Network access
 
@@ -47,7 +47,7 @@ Used only for the features named:
 - Ignore battery optimizations — optional; improves closed-app reliability if you grant it
 - File access via the system picker — only when you import or export a backup or a custom sound
 
-Orlux does not use location, contacts, microphone, camera, health sensors, or wearable APIs. Sleep tracking is hours between **Going to bed** / **I’m up** (or stopping the alarm), not biometric monitoring.
+Orlux does not use location, contacts, microphone, camera, health sensors, or wearable APIs. Sleep tracking is hours from the bedtime date and time you set until **I’m up**, a logged night, or stopping the alarm, capped at 24 hours. It is not biometric monitoring.
 
 ## Contact
 

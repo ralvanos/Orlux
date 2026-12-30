@@ -7,6 +7,7 @@ import '../models/sleep_night.dart';
 import '../services/clock_storage.dart';
 import '../theme.dart';
 import '../widgets/alert_sound_picker.dart';
+import '../widgets/bedtime_edit_sheet.dart';
 import '../widgets/edit_sheet_scaffold.dart';
 import '../widgets/sleep_edit_sheet.dart';
 import '../widgets/sleep_stats_card.dart';
@@ -105,6 +106,7 @@ class AlarmsScreenState extends State<AlarmsScreen> {
   }
 
   Future<void> _editSleep([SleepNight? existing]) async {
+    final previousKey = existing?.dateKey;
     final result = await showModalBottomSheet<SleepNightEdit>(
       context: context,
       backgroundColor: OrluxColors.card,
@@ -126,9 +128,31 @@ class AlarmsScreenState extends State<AlarmsScreen> {
       final key = result.dateKey;
       if (key != null) await ClockStorage.deleteSleepNight(key);
     } else if (result.night != null) {
+      if (previousKey != null && previousKey != result.night!.dateKey) {
+        await ClockStorage.deleteSleepNight(previousKey);
+      }
       await ClockStorage.upsertSleepNight(result.night!);
+      await ClockStorage.clearBedtimeIfLogged(result.night!);
     }
     await reload();
+  }
+
+  Future<DateTime?> _pickBedtime({DateTime? initial}) {
+    return showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: OrluxColors.card,
+      isScrollControlled: true,
+      useSafeArea: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return BedtimeEditSheet(
+          use24Hour: _use24Hour,
+          initial: initial,
+        );
+      },
+    );
   }
 
   @override
@@ -195,12 +219,26 @@ class AlarmsScreenState extends State<AlarmsScreen> {
                         return SleepStatsCard(
                           stats: _sleep,
                           bedtimeSet: (_bedtimeMs ?? 0) > 0,
+                          bedtimeMs: _bedtimeMs,
                           goalHours: _settings?.sleepGoalHours ?? 7.5,
                           use24Hour: _use24Hour,
                           onEditNight: _editSleep,
                           onAddNight: () => _editSleep(),
                           onBedtime: () async {
-                            await ClockStorage.markBedtime();
+                            final picked = await _pickBedtime();
+                            if (picked == null) return;
+                            await ClockStorage.markBedtime(at: picked);
+                            await reload();
+                          },
+                          onEditBedtime: () async {
+                            final current = (_bedtimeMs ?? 0) > 0
+                                ? DateTime.fromMillisecondsSinceEpoch(
+                                    _bedtimeMs!,
+                                  )
+                                : DateTime.now();
+                            final picked = await _pickBedtime(initial: current);
+                            if (picked == null) return;
+                            await ClockStorage.markBedtime(at: picked);
                             await reload();
                           },
                           onResetBedtime: () async {
@@ -213,7 +251,10 @@ class AlarmsScreenState extends State<AlarmsScreen> {
                             if (!context.mounted) return;
                             final night = result.night;
                             final String message;
-                            if (night == null) {
+                            if (result.needsBedtimeFix) {
+                              message =
+                                  'Bedtime is more than 24 hours ago. Change the date and time, or log the night.';
+                            } else if (night == null) {
                               message =
                                   'Mark Going to bed first, then tap I’m up in the morning.';
                             } else if (result.stoppedRinging &&

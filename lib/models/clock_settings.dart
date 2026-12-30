@@ -1,6 +1,21 @@
 import 'clock_math.dart';
 
-enum DisplayMode { hybrid, analog, analogLocal, dual, digital, stacked }
+enum DisplayMode {
+  hybrid,
+  analog,
+  analogLocal,
+  dual,
+  digital,
+  stacked,
+  fibonacci,
+  tartarian,
+  sundial,
+  daynight,
+  fixed,
+  venice,
+  binarycat,
+  muertos,
+}
 
 enum NightDimMode { off, auto, always }
 
@@ -12,6 +27,14 @@ extension DisplayModeLabel on DisplayMode {
         DisplayMode.dual => 'Dual analog',
         DisplayMode.stacked => 'Stacked',
         DisplayMode.digital => 'Digital',
+        DisplayMode.fibonacci => 'Fibonacci',
+        DisplayMode.tartarian => 'Tartarian',
+        DisplayMode.sundial => 'Sundial',
+        DisplayMode.daynight => 'Day & night',
+        DisplayMode.fixed => '13-month',
+        DisplayMode.venice => 'Venice',
+        DisplayMode.binarycat => 'Binary Cat',
+        DisplayMode.muertos => 'Día de los Muertos',
       };
 
   bool get needsUtc => switch (this) {
@@ -31,6 +54,14 @@ extension DisplayModeLabel on DisplayMode {
       DisplayMode.hybrid,
       DisplayMode.analogLocal,
       DisplayMode.digital,
+      DisplayMode.fibonacci,
+      DisplayMode.tartarian,
+      DisplayMode.sundial,
+      DisplayMode.daynight,
+      DisplayMode.fixed,
+      DisplayMode.venice,
+      DisplayMode.binarycat,
+      DisplayMode.muertos,
     ];
   }
 }
@@ -60,6 +91,8 @@ class ClockSettings {
     this.bedtimeReminder = true,
     this.sleepGoalMinutes = 450,
     this.widgetSeconds = true,
+    this.showEpoch = false,
+    this.showFixedDate = false,
   });
 
   final String timezone;
@@ -79,6 +112,8 @@ class ClockSettings {
   /// Target time in bed, default 7.5 hours.
   final int sleepGoalMinutes;
   final bool widgetSeconds;
+  final bool showEpoch;
+  final bool showFixedDate;
 
   double get sleepGoalHours => sleepGoalMinutes / 60.0;
 
@@ -109,6 +144,8 @@ class ClockSettings {
     bool? bedtimeReminder,
     int? sleepGoalMinutes,
     bool? widgetSeconds,
+    bool? showEpoch,
+    bool? showFixedDate,
   }) {
     return ClockSettings(
       timezone: timezone ?? this.timezone,
@@ -128,6 +165,8 @@ class ClockSettings {
       bedtimeReminder: bedtimeReminder ?? this.bedtimeReminder,
       sleepGoalMinutes: sleepGoalMinutes ?? this.sleepGoalMinutes,
       widgetSeconds: widgetSeconds ?? this.widgetSeconds,
+      showEpoch: showEpoch ?? this.showEpoch,
+      showFixedDate: showFixedDate ?? this.showFixedDate,
     );
   }
 }
